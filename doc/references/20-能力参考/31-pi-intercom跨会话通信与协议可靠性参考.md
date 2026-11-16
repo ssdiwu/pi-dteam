@@ -4,7 +4,7 @@
 >
 > 调研对象：[`nicobailon/pi-intercom@63fb02e`](https://github.com/nicobailon/pi-intercom/tree/63fb02eda4fbb847814d592617c83b3fd5e6cdf7)（`v0.9.2`，MIT）。
 >
-> 本文是外部能力参考，不是把 `pi-intercom` 并入 dteam 的架构决定。当前 dteam 定位、运行时和主动协调权威仍是 [ADR 0008](../决策档案/0008-dteam重定位为模型分级路由执行层.md)、[ADR 0020](../决策档案/0020-主代理证据驱动多轮路由协议.md)、[ADR 0021](../决策档案/0021-结构化工作报告区分动作完成度与验证深度.md) 与 [ADR 0024](../决策档案/0024-主代理运行中主动协调成为默认能力.md)。
+> 本文是外部能力参考，不是把 `pi-intercom` 并入 dteam 的架构决定。当前 dteam 定位、运行时和主动协调权威仍是 [ADR 0008](../../决策档案/0008-dteam重定位为模型分级路由执行层.md)、[ADR 0020](../../决策档案/0020-主代理证据驱动多轮路由协议.md)、[ADR 0021](../../决策档案/0021-结构化工作报告区分动作完成度与验证深度.md) 与 [ADR 0024](../../决策档案/0024-主代理运行中主动协调成为默认能力.md)。
 >
 > **后续落地状态（2026-08-08）**：候选 A 已完成最小实现。回归测试先复现旧 primary candidate 的迟到 finding 被 same-tier fallback 接受，再让每个 worker 生成的 `dteam_signal` 与 `dteam_report` 同样绑定 `candidateId`；旧 candidate 的 progress / finding / request 及 timeout fresh retry 后的迟到 signal 均被拒绝，当前 candidate 正常路径保持可用。
 

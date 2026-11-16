@@ -5,7 +5,7 @@
 > 调研对象：`ashelylinluo/zcode-plugin-swarm`（ZCode 桌面版多 Agent 编排插件，MIT，v0.1.0）
 > 一手源：插件发布包 `zcode-agent-teams-plugin.zip` 解压源码（skills/agents/src/lib/commands）+ `security-architecture-review-skill.md`
 > 二手源：ZCode 用户交流群6 聊天记录（2026-07-06~07-09，仅作用户反馈/作者意图佐证）
-> 对比坐标：[ADR 0008](../决策档案/0008-dteam重定位为模型分级路由执行层.md) 的 dteam 模型分级路由 + dgoal 单模型建检边界
+> 对比坐标：[ADR 0008](../../决策档案/0008-dteam重定位为模型分级路由执行层.md) 的 dteam 模型分级路由 + dgoal 单模型建检边界
 > 调研日期：2026-07-09；按 0008 重评：2026-07-10
 
 ## 1. 总体判断（0008 坐标系）

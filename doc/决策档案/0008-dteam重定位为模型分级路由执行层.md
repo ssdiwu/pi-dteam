@@ -13,7 +13,7 @@ dteam 从「对抗式合议」重定位为：**模型分级路由执行层——
 
 对抗式合议（0006/0007）经原型验证后被判定"繁琐且无用"——积分制成本与收益不成正比。更深的根因：对抗式合议和 0005 自发生长**同属一个失败模式**——"先发明一个重型编排机制，再让任务往机制里套"。dteam 三次定位（自发生长 → 群策群力 → 对抗式合议）都败在这。
 
-新定位的来源不是机制设计，是**真实痛点**：强模型做小任务是**双重浪费**（贵 + 慢）。507 的 iOS 项目 Curio 的真实开发轨迹印证：大量 refactor / UI 小任务积压，本该用小模型批量做，却全压在强模型上串行。一线实践（zcode-swarm 插件一手源 `doc/20-能力参考/29` + 用户群聊）独立演化出"主模型调度 + 小模型执行 + 独立审核"的分立结构，印证方向。
+新定位的来源不是机制设计，是**真实痛点**：强模型做小任务是**双重浪费**（贵 + 慢）。507 的 iOS 项目 Curio 的真实开发轨迹印证：大量 refactor / UI 小任务积压，本该用小模型批量做，却全压在强模型上串行。一线实践（zcode-swarm 插件一手源，追溯证据 `doc/references/20-能力参考/29-zcode-swarm蜂群插件参考.md` + 用户群聊）独立演化出"主模型调度 + 小模型执行 + 独立审核"的分立结构，印证方向。
 
 **关键差异化**：dgoal 是单模型建检（全程一个强模型），结构上没有"模型分级"。dteam 的存在理由 = 给 dgoal 没有的"分级路由"能力——这是前几次定位都没找到的、dgoal 真正做不到的东西。
 
@@ -121,6 +121,6 @@ dispatch 的 fresh 特性保证：主模型想验收时，验收 worker 是独�
 - **推翻**：0006、0007
 - **保留**：0001、0002 精神、0004、0005 执行基底（进程内 AgentSession / Multi-Provider Routing / Adaptive Concurrency）
 - **术语**（已同步 `doc/术语表.md`）：Model Tier / Thinking Budget / dteam / timeout recovery / fresh 验收
-- **外部依据**：Curio 项目真实开发轨迹（本地调研时核验）、zcode-swarm 插件一手源（`doc/20-能力参考/29`）、ZCode 用户群聊实践
+- **外部依据**：Curio 项目真实开发轨迹（本地调研时核验）、zcode-swarm 插件一手源（追溯证据 `doc/references/20-能力参考/29-zcode-swarm蜂群插件参考.md`）、ZCode 用户群聊实践
 - **姊妹项目**：[`pi-dgoal`](../../../pi-dgoal)（单模型建检，独立并列）
 - **设计参考**：ant-colony（多态分工 + Multi-Provider Routing + Adaptive Concurrency 的源头）、swarm coordinator 形态（主模型派发 worker）
