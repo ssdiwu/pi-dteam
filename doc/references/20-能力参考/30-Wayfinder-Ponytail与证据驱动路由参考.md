@@ -176,7 +176,7 @@ fresh check 已从失败的对抗式合议中移到验收层；同理，frontier
 #### 候选 A：派发前只识别当前 frontier
 
 - **真实失败假设**：主代理把尚未说清的产品决策或未来依赖提前伪装成 worker task，worker 只能猜测、请求决策或产出低价值报告。
-- **吸收方式**：在 `doc/10-架构与运行/14-dteam触发协议.md` 增加一条 readiness（就绪）判断：任务是否已经能写成自包含问题、验收是否可描述、是否仍含只能由用户决定的分支。fog 不进入 dispatch。
+- **吸收方式**：在 `doc/架构/14-dteam触发协议.md` 增加一条 readiness（就绪）判断：任务是否已经能写成自包含问题、验收是否可描述、是否仍含只能由用户决定的分支。fog 不进入 dispatch。
 - **可能落点**：先改协议和 `index.ts` 的 `toolDescription`；不增加 schema、状态或 task type（任务类型）。
 - **验证**：建立含模糊产品决策、可查且无阻塞的事实、明确且无阻塞的实现、问题已精确但前置条件未完成四类 prompt 的路由 eval；预期只派发中间两类，第一类返回用户决策，第四类保留为 blocked（阻塞）而不提前派发。
 
@@ -184,28 +184,28 @@ fresh check 已从失败的对抗式合议中移到验收层；同理，frontier
 
 - **真实失败假设**：T3 能找到修改入口，但没有检查现有实现、标准库、原生平台和已安装依赖，导致 T2 正确地实现了一个不需要存在的方案。
 - **吸收方式**：仅在存在依赖、组件、抽象或重复实现风险时，主代理先派有界 reuse reconnaissance（复用探测）；主代理决定是否停止在零代码 / 复用路径。
-- **可能落点**：`doc/10-架构与运行/14-dteam触发协议.md`、`doc/10-架构与运行/12-API参考.md` 的任务示例；如果评测证明稳定，再考虑新 ADR 修订 ADR 0014 的默认探测目标。暂不改 `src/session/tier-config.ts`。
+- **可能落点**：`doc/架构/14-dteam触发协议.md`、`doc/架构/12-API参考.md` 的任务示例；如果评测证明稳定，再考虑新 ADR 修订 ADR 0014 的默认探测目标。暂不改 `src/session/tier-config.ts`。
 - **验证**：以“仓内已有 / 标准库可替代 / 原生能力可替代 / 已安装依赖可替代 / 不可约简”五组任务，对比普通 T3 探测与复用探测的最终 LOC（代码行）、新依赖数、正确率、总 token 和延迟。
 
 #### 候选 C：验证任务显式声明“要证明什么”
 
 - **真实失败假设**：fresh worker 跑过 build 或测试后，把局部机械证据外推成“需求全部达标”。
 - **吸收方式**：每个 verification task（验证任务）在 task 文本中声明 claim（待证明主张）、admissible evidence（可接受证据）和 limitation（证明边界）；报告仍使用现有 `claim / evidence / uncertainties`。
-- **可能落点**：`doc/10-架构与运行/12-API参考.md` 和 `doc/10-架构与运行/10-系统架构.md`。只有出现反复误报后，才评估在 `src/runtime/types.ts` / `report-tool.ts` 增加 evidence kind（证据类型），不提前扩 schema。
+- **可能落点**：`doc/架构/12-API参考.md` 和 `doc/架构/10-系统架构.md`。只有出现反复误报后，才评估在 `src/runtime/types.ts` / `report-tool.ts` 增加 evidence kind（证据类型），不提前扩 schema。
 - **验证**：准备“build 通过但行为失败”“单测通过但端到端失败”“运行通过但需人工体验确认”三类案例，检查报告是否越级声称完成。
 
 #### 候选 D：显式化主代理的结果后路由决定
 
 - **真实失败假设**：worker report 被收集后，下一步主要依赖主模型临场习惯；同样证据可能有时收口、有时继续搜、有时直接升档。
 - **吸收方式**：不建 Manager loop，只在主代理协议中要求每轮结果后选择：`close / fetch-more / retry-or-escalate / ask-human / record-reusable-learning`（收口 / 继续取证 / 重试或升级 / 请求人类决策 / 记录可复用学习）。
-- **可能落点**：`doc/10-架构与运行/10-系统架构.md` 的主代理运行图、`14-dteam触发协议.md` 的结果后自检。
+- **可能落点**：`doc/架构/10-系统架构.md` 的主代理运行图、`14-dteam触发协议.md` 的结果后自检。
 - **验证**：先为固定 report fixture（报告样本）标注预期动作，作为 routing oracle（路由判定器）：证据充分无冲突=`close`、关键事实缺失=`fetch-more`、同档执行失败且边界不变=`retry`、低档能力不足=`escalate`、用户所有权决策=`ask-human`、重复可复用经验=`record-reusable-learning`。回放时固定模型、主代理 prompt、可用工具和 report 内容，每个 fixture 重复多次，以动作匹配率和不一致原因判定，而不是只观察“看起来合理”。
 
 #### 候选 E：允许外部耐久地图，但不建立 dteam 持久运行态
 
 - **真实失败假设**：跨会话大型项目既不能放进一次 dteam，也因“不做 resume”被误解为不能引用任何耐久决策工件。
 - **吸收方式**：明确 dteam worker 可以消费主代理传入的 issue / PRD / dgoal plan（计划）中的当前 slice（切片）与 evidence pointer（证据指针），并回传结构化事实；dteam 不保存外部 ID 映射，也不恢复 worker。
-- **可能落点**：`doc/10-架构与运行/14-dteam触发协议.md` 的 dgoal / 外部计划协作说明、路线图中原本待定的 dgoal 同会话配合。
+- **可能落点**：`doc/架构/14-dteam触发协议.md` 的 dgoal / 外部计划协作说明、路线图中原本待定的 dgoal 同会话配合。
 - **验证**：用一个跨会话探索项目检查 fresh worker 是否只靠当前 slice + bounded handoff 即可工作；若必须恢复完整 session 才能成功，则本候选失败。
 
 #### 候选 F：先建 routing benchmark，再改变定位或默认路由

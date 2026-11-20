@@ -21,7 +21,7 @@ dteam and [`pi-dgoal`](https://github.com/ssdiwu/pi-dgoal) are two independent P
 - **dteam**: multi-model tier routing — cheap models do the work, the strong model judges.
 - **dgoal**: single-model build-check loop — freeze an acceptance contract for a goal and run independent audits.
 
-Use dteam to save token / time; use dgoal when you need a frozen acceptance contract and independent audit; combine when both apply. See the [trigger protocol](./doc/10-架构与运行/14-dteam触发协议.md) for how to choose.
+Use dteam to save token / time; use dgoal when you need a frozen acceptance contract and independent audit; combine when both apply. See the [trigger protocol](./doc/架构/14-dteam触发协议.md) for how to choose.
 
 ## Quick start
 
@@ -66,9 +66,9 @@ If the config is missing or incomplete, dteam warns at startup and refuses to di
 
 - [Documentation overview](./doc/README.md) — entry to all docs
 - [Glossary](./doc/术语表.md)
-- [Tool API reference](./doc/10-架构与运行/12-API参考.md)
-- [When to use dteam vs dgoal](./doc/10-架构与运行/14-dteam触发协议.md)
-- [Project roadmap](./doc/30-路线图/30-项目路线图.md)
+- [Tool API reference](./doc/架构/12-API参考.md)
+- [When to use dteam vs dgoal](./doc/架构/14-dteam触发协议.md)
+- [Project roadmap](./doc/references/30-路线图/30-项目路线图.md)
 - [CHANGELOG](./CHANGELOG.md)
 
 Chinese version: [README-zh.md](./README-zh.md).

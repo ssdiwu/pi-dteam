@@ -14,4 +14,4 @@ dteam 的后台协作状态依附在 Pi extension（扩展）承载的运行环�
 
 **权衡**：需要维护 `RunsStore` 和 `SignalBus`；换来后台任务可观察、不阻塞主对话、不依赖工具调用生命周期。
 
-**关联**：`doc/10-架构与运行/10-系统架构.md` 第 1 节；术语表 Extension Runtime / Background Collaboration State Machine。
+**关联**：`doc/架构/10-系统架构.md` 第 1 节；术语表 Extension Runtime / Background Collaboration State Machine。

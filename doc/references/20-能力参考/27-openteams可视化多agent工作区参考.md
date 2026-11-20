@@ -56,7 +56,7 @@ OpenTeams 把多个 coding agent（编程代理）放进一个本地工作区，
 
 - **触发协议文案强化**：
   - 机制：OpenTeams 用 Free Chat vs Workflow mode 解释“轻协作”和“结构化可控执行”的边界，用户容易理解何时该用哪种模式。
-  - dteam 改造点：`doc/10-架构与运行/14-dteam触发协议.md` 和 README 的 “When to use dteam vs dgoal” 可增加一段更产品化的说明：直接做 / dgoal / dteam 的选择，不是按任务大小，而是按是否需要多专业角色同时给出证据与收口。
+  - dteam 改造点：`doc/架构/14-dteam触发协议.md` 和 README 的 “When to use dteam vs dgoal” 可增加一段更产品化的说明：直接做 / dgoal / dteam 的选择，不是按任务大小，而是按是否需要多专业角色同时给出证据与收口。
   - 边界：只改文案，不改变 dteam vs dgoal 独立并列关系。
 
 - **文件变更来源作为辅助 signal（远期观察）**：

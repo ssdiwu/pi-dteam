@@ -21,7 +21,7 @@ dteam 和 [`pi-dgoal`](https://github.com/ssdiwu/pi-dgoal) 是两个独立的 Pi
 - **dteam**：多模型分级路由——让便宜模型干活、强模型判断。
 - **dgoal**：单模型建检循环——给目标冻结验收契约、做独立审核。
 
-需要省 token / 省时间用 dteam；需要冻结验收和独立审核用 dgoal；两者都要就组合。怎么选看[触发协议](./doc/10-架构与运行/14-dteam触发协议.md)。
+需要省 token / 省时间用 dteam；需要冻结验收和独立审核用 dgoal；两者都要就组合。怎么选看[触发协议](./doc/架构/14-dteam触发协议.md)。
 
 ## 快速上手
 
@@ -66,9 +66,9 @@ pi install "$(pwd)"
 
 - [文档导航](./doc/README.md) —— 所有文档的入口
 - [术语表](./doc/术语表.md)
-- [工具 API 参考](./doc/10-架构与运行/12-API参考.md)
-- [什么时候用 dteam vs dgoal](./doc/10-架构与运行/14-dteam触发协议.md)
-- [项目路线图](./doc/30-路线图/30-项目路线图.md)
+- [工具 API 参考](./doc/架构/12-API参考.md)
+- [什么时候用 dteam vs dgoal](./doc/架构/14-dteam触发协议.md)
+- [项目路线图](./doc/references/30-路线图/30-项目路线图.md)
 - [CHANGELOG](./CHANGELOG.md)
 
 英文版：[README.md](./README.md)。
