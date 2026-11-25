@@ -1,5 +1,7 @@
 # dteam
 
+[English](./README.md) | 简体中文
+
 > Pi 扩展：让 Pi 干活时用便宜的小模型取证、探索带证据的技术候选和做机械活，你的强模型只管判断和收口——省 token、省时间。
 
 ## 这是什么
@@ -21,7 +23,7 @@ dteam 和 [`pi-dgoal`](https://github.com/ssdiwu/pi-dgoal) 是两个独立的 Pi
 - **dteam**：多模型分级路由——让便宜模型干活、强模型判断。
 - **dgoal**：单模型建检循环——给目标冻结验收契约、做独立审核。
 
-需要省 token / 省时间用 dteam；需要冻结验收和独立审核用 dgoal；两者都要就组合。怎么选看[触发协议](./doc/架构/14-dteam触发协议.md)。
+需要省 token / 省时间用 dteam；需要冻结验收和独立审核用 dgoal；两者都要就组合。怎么选看[触发协议](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/架构/14-dteam触发协议.md)。
 
 ## 快速上手
 
@@ -62,13 +64,22 @@ pi install "$(pwd)"
 
 `dteam_dispatch`（派发）、`dteam_respond`（回应 worker 请求）、`dteam_control`（向运行中 worker 发送 steer、要求优雅停止或强制取消）、`dteam_recover`（超时恢复）、`dteam_wait`（等待 worker 事件）。`dteam_control` 不需要 `requestId`，不授予工具、不扩大 `writeScope`，只作用于 `running` worker。其 steer / graceful-stop 结果区分 `queued`、`injected`、`superseded`、`expired`；`injected` 只表示指令已离开 Pi 队列，绝不表示 worker 已理解或执行。`dteam_wait` 只返回有界、脱敏投影：worker task、完整 Snapshot 和原始 request/event payload 都不会进入 tool result。`/dteam` 同时显示 context usage 与待回应请求的精确 response type；在浮窗中按 `m` 编辑全局 T1/T2/T3 候选链，保存只影响后续派发。
 
+## 开发与测试
+
+开发与验证使用 Pi SDK 1.6.0。
+
+```bash
+npm test
+git diff --check
+```
+
+改动入口、生命周期、事件或 TUI 时，需从当前 checkout 在 Pi 中加载扩展，在隔离 worker 上跑最小 dispatch → report/wait 流程；真实模型与 TUI 检查与自动测试分开报告。贡献者边界见 [`AGENTS.md`](https://github.com/ssdiwu/pi-dteam/blob/HEAD/AGENTS.md)；工具契约见 [`doc/架构/12-API参考.md`](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/架构/12-API参考.md) 与 [`doc/规格/40-主代理运行中主动协调需求规格.md`](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/规格/40-主代理运行中主动协调需求规格.md)。
+
 ## 深入
 
-- [文档导航](./doc/README.md) —— 所有文档的入口
-- [术语表](./doc/术语表.md)
-- [工具 API 参考](./doc/架构/12-API参考.md)
-- [什么时候用 dteam vs dgoal](./doc/架构/14-dteam触发协议.md)
-- [项目路线图](./doc/references/30-路线图/30-项目路线图.md)
+- [文档导航](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/README.md) —— 所有文档的入口
+- [术语表](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/术语表.md)
+- [工具 API 参考](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/架构/12-API参考.md)
+- [什么时候用 dteam vs dgoal](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/架构/14-dteam触发协议.md)
+- [项目路线图](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/references/30-路线图/30-项目路线图.md)
 - [CHANGELOG](./CHANGELOG.md)
-
-英文版：[README.md](./README.md)。

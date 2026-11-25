@@ -94,6 +94,8 @@ export function makeResourceLoader(
     getThemes: () => ({ themes: [], diagnostics: [] }),
     getAgentsFiles: () => ({ agentsFiles: [] }),
     getSystemPrompt: () => systemPrompt,
+    getSystemPromptSource: () => undefined,
+    getAppendSystemPromptSources: () => [],
     getAppendSystemPrompt: () => [],
     extendResources: () => {},
     reload: async () => {},

@@ -1,5 +1,7 @@
 # dteam
 
+English | [简体中文](./README-zh.md)
+
 > A Pi extension: lets Pi gather facts, explore evidence-backed candidate paths, and do mechanical work on cheap small models while your strong model judges and closes — less token, less time.
 
 ## What it is
@@ -21,7 +23,7 @@ dteam and [`pi-dgoal`](https://github.com/ssdiwu/pi-dgoal) are two independent P
 - **dteam**: multi-model tier routing — cheap models do the work, the strong model judges.
 - **dgoal**: single-model build-check loop — freeze an acceptance contract for a goal and run independent audits.
 
-Use dteam to save token / time; use dgoal when you need a frozen acceptance contract and independent audit; combine when both apply. See the [trigger protocol](./doc/架构/14-dteam触发协议.md) for how to choose.
+Use dteam to save token / time; use dgoal when you need a frozen acceptance contract and independent audit; combine when both apply. See the [trigger protocol](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/架构/14-dteam触发协议.md) for how to choose.
 
 ## Quick start
 
@@ -62,13 +64,22 @@ If the config is missing or incomplete, dteam warns at startup and refuses to di
 
 `dteam_dispatch` (dispatch), `dteam_respond` (respond to worker requests), `dteam_control` (steer, gracefully stop, or force-cancel a running worker), `dteam_recover` (timeout recovery), and `dteam_wait` (wait for a worker event). `dteam_control` needs no `requestId`, does not grant tools or widen `writeScope`, and only targets `running` workers. Its steer/graceful-stop result distinguishes queued, injected, superseded, and expired control; `injected` only means Pi removed the instruction from its queue, never that the worker understood or executed it. `dteam_wait` returns only a bounded, sanitized view: no worker task, full Snapshot, or raw request/event payload enters the tool result. `/dteam` also shows context usage and exact pending-request reply types; press `m` in its modal to edit the global T1/T2/T3 candidate chains, affecting future dispatches only.
 
+## Development and tests
+
+Development and verification use Pi SDK 1.6.0.
+
+```bash
+npm test
+git diff --check
+```
+
+For changes to the entry point, lifecycle, events, or TUI, load the extension from this checkout in Pi and run a minimal dispatch → report/wait flow on an isolated worker; real model and TUI checks are reported separately from automated tests. Contributor boundaries are in [`AGENTS.md`](https://github.com/ssdiwu/pi-dteam/blob/HEAD/AGENTS.md); tool contracts are in [`doc/架构/12-API参考.md`](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/架构/12-API参考.md) and [`doc/规格/40-主代理运行中主动协调需求规格.md`](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/规格/40-主代理运行中主动协调需求规格.md).
+
 ## Going deeper
 
-- [Documentation overview](./doc/README.md) — entry to all docs
-- [Glossary](./doc/术语表.md)
-- [Tool API reference](./doc/架构/12-API参考.md)
-- [When to use dteam vs dgoal](./doc/架构/14-dteam触发协议.md)
-- [Project roadmap](./doc/references/30-路线图/30-项目路线图.md)
+- [Documentation overview](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/README.md) — entry to all docs
+- [Glossary](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/术语表.md)
+- [Tool API reference](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/架构/12-API参考.md)
+- [When to use dteam vs dgoal](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/架构/14-dteam触发协议.md)
+- [Project roadmap](https://github.com/ssdiwu/pi-dteam/blob/HEAD/doc/references/30-路线图/30-项目路线图.md)
 - [CHANGELOG](./CHANGELOG.md)
-
-Chinese version: [README-zh.md](./README-zh.md).
