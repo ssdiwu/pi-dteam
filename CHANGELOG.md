@@ -4,7 +4,10 @@ This project follows the basic format of [Keep a Changelog](https://keepachangel
 
 For new releases, use headings in the format `## [x.y.z] - YYYY-MM-DD`. When an entry can be linked unambiguously to a GitHub issue, append `(#xx)`. Historical entries keep their original heading format.
 
-## [Unreleased]
+## [0.11.0] - 2026-12-04
+
+- Added an offline usage-accounting integration test that runs via `npm test`, using a real `SessionManager` to verify persistence and statistics after reopening. Two workers each went through one empty output and one candidate fallback. After reopening the parent session, the four usage records total 20 tokens and cost 0.5.
+- At the end of each worker candidate attempt, complete non-zero model usage is counted into the still-open parent session's footer cost and `/session` statistics, including usage received before a failure, fallback, retry, or cancellation. If the parent session closes early, that attempt's pending usage is not recorded retroactively. Accounting relies on `pi.appendUsage()` from Pi 1.8.0 and is skipped on older Pi versions; `peerDependencies` is declared as `"*"` per Pi convention.
 
 ## [0.10.1] - 2026-11-25
 
