@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, open } from "node:fs/promises";
 import { join } from "node:path";
+import type { UsageRecord } from "@earendil-works/pi-coding-agent";
 import { sanitizeSensitive } from "./sanitize.js";
 
 export const USAGE_LEDGER_VERSION = 1 as const;
@@ -81,6 +82,27 @@ export function sanitizeUsage(value: unknown): UsageLedgerUsage {
   }
 
   return result;
+}
+
+/** Pi adds every required counter directly when calculating session totals. */
+export function readParentUsage(value: unknown): UsageRecord["usage"] | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const clean = sanitizeUsage(value);
+  const counters = ["input", "output", "cacheRead", "cacheWrite"] as const;
+  const cost = clean.cost;
+  if (!cost || typeof cost !== "object") return undefined;
+  const valid = (count: unknown): count is number => typeof count === "number" && Number.isFinite(count) && count >= 0;
+  if (!valid(clean.totalTokens) || !valid(cost.total) ||
+      !counters.every(key => valid(clean[key]) && valid(cost[key]))) return undefined;
+  const usage = clean as UsageRecord["usage"];
+  const raw = value as Record<string, unknown>;
+  for (const key of ["cacheWrite1h", "reasoning", "imageOutput"] as const) {
+    const count = raw[key];
+    if (valid(count)) usage[key] = count;
+  }
+  const { totalFromProvider } = raw.cost as Record<string, unknown>;
+  if (typeof totalFromProvider === "boolean") usage.cost.totalFromProvider = totalFromProvider;
+  return usage;
 }
 
 export function createUsageLedgerEntry(input: UsageLedgerEntryInput): UsageLedgerRecord {

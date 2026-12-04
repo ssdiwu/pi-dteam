@@ -49,4 +49,4 @@
 8. Snapshot 的 context usage 只读且 candidate-scoped；Pi 返回 `null`、缺 API 或 getter 异常时不沿用旧值。pending request 只投影脱敏摘要、精确 response type 与 requestId，不复制原始 payload。
 9. 实时流只投影到 Snapshot 并经节流上抛，不用 `display: true` 原样写入主对话；用户通过 `/dteam` 查看实时状态。只有带证据且可能改变路径的 finding 进入 parent event；普通 progress 不唤醒主模型。
 10. parent event 先进入 Manager 待消费队列；`dteam_wait` 消费后即删除，或在主代理 idle / settled 后异步回放，二者单次消费。无 writeScope 且没有 assistant 文本和 WorkerReport 的失败仅供后续 wait 消费，仍可在 `/dteam` 查看；主动 cancel/stop 的旧事件会按协议清理。wait 的 tool content 与 details 只含有界投影，不携带 worker task、完整 Snapshot 或原始 request/event payload。
-11. worker session 继续保持 in-memory；每条 assistant message 只把脱敏数字 usage 写入 `~/.pi/agent/dteam-usage.jsonl`，不持久化 worker transcript。
+11. worker session 继续保持 in-memory。每条 assistant message 的脱敏数字用量继续写入 `~/.pi/agent/dteam-usage.jsonl`。候选会话收尾时，将已知非零用量经 `pi.appendUsage()` 写入仍打开的父会话。worker 对话正文留在内存。

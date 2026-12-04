@@ -27,6 +27,8 @@ dteam 和 [`pi-dgoal`](https://github.com/ssdiwu/pi-dgoal) 是两个独立的 Pi
 
 ## 快速上手
 
+父会话记账需要 Pi 1.8.0+ 提供的 `pi.appendUsage()`（旧版 Pi 上跳过记账，不影响派发）；`peerDependencies` 按 Pi 约定声明为 `"*"`。每次工作者候选尝试单独暂存各轮完整、非零的模型用量，收尾时逐条向仍打开的父会话追加一次，计入底栏费用与 `/session` 统计。失败候选、重试和取消的尝试只要已收到用量都计入。父会话提前关闭时，该次尝试尚未入账的用量会跳过（`parent_usage_skipped`），重开后不会补记。
+
 dteam 必须有个人配置文件，不按模型名猜档、也不静默回落当前模型。
 
 ```bash
@@ -66,7 +68,7 @@ pi install "$(pwd)"
 
 ## 开发与测试
 
-开发与验证使用 Pi SDK 1.6.0。
+开发与验证使用 Pi SDK 1.8.0。
 
 ```bash
 npm test

@@ -27,6 +27,109 @@ function session(output: string) {
 beforeEach(() => mockCreateWorkerSession.mockReset());
 
 describe("WorkerManager", () => {
+  const recordedUsage = { input: 5, output: 3, cacheRead: 2, cacheWrite: 0, totalTokens: 10,
+    cost: { input: 0.1, output: 0.2, cacheRead: 0.01, cacheWrite: 0, total: 0.31 } };
+
+  function usageSession() {
+    const live = session("完成");
+    let listener: ((event: unknown) => void) | undefined;
+    const emitUsage = (usage: unknown = recordedUsage) => listener?.({
+      type: "message_end", message: { role: "assistant", provider: "actual", model: "worker-model", usage },
+    });
+    return {
+      ...live, emitUsage,
+      subscribe(callback: (event: unknown) => void) {
+        listener = callback;
+        return () => { listener = undefined; };
+      },
+    };
+  }
+
+  it("子会话收尾后按实际模型记录用量，跳过零用量", async () => {
+    const live = usageSession();
+    const appendParentUsage = mock();
+    live.prompt.mockImplementation(async () => {
+      live.emitUsage();
+      live.emitUsage({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } });
+      expect(appendParentUsage).not.toHaveBeenCalled();
+    });
+    mockCreateWorkerSession.mockResolvedValue(live);
+    const manager = new WorkerManager(options({ appendParentUsage }));
+    const [accepted] = manager.dispatch([{ title: "用量", task: "任务", tier: "T3" }]);
+    await waitFor(() => expect(manager.get(accepted!.workerId)?.state).toBe("completed"));
+    expect(appendParentUsage).toHaveBeenCalledTimes(1);
+    expect(appendParentUsage).toHaveBeenCalledWith({
+      kind: "subagent", provider: "actual", model: "worker-model", usage: recordedUsage,
+      note: `dteam ${accepted!.workerId} T3`,
+    });
+  });
+
+  it("用量缺字段或数值无效时跳过并记录信号，后续合法用量仍入账", async () => {
+    const live = usageSession();
+    const appendParentUsage = mock();
+    const invalid = [
+      ...Object.keys(recordedUsage).map(key => ({ ...recordedUsage, [key]: undefined })),
+      ...Object.keys(recordedUsage.cost).map(key => ({ ...recordedUsage, cost: { ...recordedUsage.cost, [key]: undefined } })),
+      { ...recordedUsage, input: NaN }, { ...recordedUsage, output: -1 },
+    ];
+    live.prompt.mockImplementation(async () => {
+      for (const usage of invalid) live.emitUsage(usage);
+      live.emitUsage();
+    });
+    mockCreateWorkerSession.mockResolvedValue(live);
+    const manager = new WorkerManager(options({ appendParentUsage }));
+    const [{ workerId }] = manager.dispatch([{ title: "用量", task: "任务", tier: "T3" }]);
+    await waitFor(() => expect(manager.get(workerId)?.state).toBe("completed"));
+    expect(appendParentUsage).toHaveBeenCalledTimes(1);
+    expect(appendParentUsage.mock.calls[0][0].usage).toEqual(recordedUsage);
+    expect(manager.signalLog.eventsFor(workerId).filter(event => event.kind === "parent_usage_skipped"
+      && (event.payload as { reason: string }).reason === "invalid_model_usage")).toHaveLength(invalid.length);
+  });
+
+  it("父用量写入失败保留诊断，worker 仍能正常完成", async () => {
+    const live = usageSession();
+    live.prompt.mockImplementation(async () => { live.emitUsage(); });
+    mockCreateWorkerSession.mockResolvedValue(live);
+    const manager = new WorkerManager(options({ appendParentUsage: () => { throw new Error("write failed"); } }));
+    const [{ workerId }] = manager.dispatch([{ title: "用量", task: "任务", tier: "T3" }]);
+    await waitFor(() => expect(manager.get(workerId)?.state).toBe("completed"));
+    expect(manager.signalLog.eventsFor(workerId)).toContainEqual(expect.objectContaining({
+      kind: "parent_usage_failed", payload: { candidateId: expect.any(String) },
+    }));
+  });
+
+  it.each(["cancel", "shutdown"] as const)("在 %s 时接收中止末帧，只对仍打开的父会话记账", async (action) => {
+    const live = usageSession();
+    const appendParentUsage = mock();
+    live.prompt.mockImplementation(() => new Promise<void>(() => {}));
+    live.abort.mockImplementation(async () => { await Promise.resolve(); live.emitUsage(); });
+    mockCreateWorkerSession.mockResolvedValue(live);
+    const manager = new WorkerManager(options({ appendParentUsage }));
+    const [accepted] = manager.dispatch([{ title: "中止用量", task: "任务", tier: "T3" }]);
+    await waitFor(() => expect(live.prompt).toHaveBeenCalled());
+    if (action === "cancel") manager.cancel(accepted!.workerId);
+    else manager.shutdown();
+    if (action === "cancel") {
+      await waitFor(() => expect(appendParentUsage).toHaveBeenCalledTimes(1));
+    } else {
+      await waitFor(() => expect(manager.signalLog.eventsFor(accepted!.workerId)).toContainEqual(expect.objectContaining({ kind: "parent_usage_skipped" })));
+      expect(appendParentUsage).not.toHaveBeenCalled();
+    }
+    expect(live.abort).toHaveBeenCalledTimes(1);
+  });
+
+  it("worker 调用失败仍记录已收到的非零用量", async () => {
+    const live = usageSession();
+    const appendParentUsage = mock();
+    live.prompt.mockImplementation(async () => { live.emitUsage(); throw new Error("worker failed"); });
+    mockCreateWorkerSession.mockResolvedValue(live);
+    const manager = new WorkerManager(options({ appendParentUsage }));
+    const [accepted] = manager.dispatch([{ title: "失败用量", task: "任务", tier: "T3" }]);
+    await waitFor(() => expect(manager.get(accepted!.workerId)?.state).toBe("failed"));
+    expect(appendParentUsage).toHaveBeenCalledTimes(1);
+  });
+
   it("状态变化会通知观察者以刷新外部视图", () => {
     const onChange = mock();
     const manager = new WorkerManager(options({ onChange }));

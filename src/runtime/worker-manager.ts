@@ -1,3 +1,4 @@
+import type { UsageRecord } from "@earendil-works/pi-coding-agent";
 import { DTEAM_CONFIG } from "../config.js";
 import { formatDuration } from "../duration.js";
 import { AdaptiveConcurrency } from "../dispatch/concurrency.js";
@@ -12,7 +13,7 @@ import { SignalLog } from "./signal-log.js";
 import { makeSignalTool } from "./signal-tool.js";
 import { makeReportTool, parseWorkerReport } from "./report-tool.js";
 import { sanitizeSensitive, sanitizeUnknown, truncate } from "./sanitize.js";
-import { appendUsageLedger } from "./usage-ledger.js";
+import { appendUsageLedger, readParentUsage } from "./usage-ledger.js";
 import { MAX_WORKERS_PER_DISPATCH, REPORT_TOOL_NAME, SIGNAL_TOOL_NAME, type ActionableFinding, type ControlCommandSnapshot, type ControlAction, type DispatchAccepted, type DteamControlResult, type DteamWaitResult, type DteamWaitView, type ParentEvent, type ParentResponse, type PendingRequestSnapshot, type RecoveryAction, type TimeoutDiagnostic, type WaitRequest, type WorkerNoOutputDiagnostics, type WorkerReport, type WorkerRequest, type WorkerSignal, type WorkerSnapshot } from "./types.js";
 
 interface Waiter {
@@ -63,6 +64,7 @@ interface ControlEnqueueResult {
 interface WorkerRecord extends WorkerSnapshot {
   controller: AbortController;
   session?: any;
+  closeCandidate?: () => Promise<void>;
   policy: ReturnType<typeof createToolPolicy>;
   /** dispatch 受理时冻结；运行期配置更新不得改写已派发 worker。 */
   tierModelRoutes: TierModelRoutes;
@@ -103,6 +105,7 @@ export interface WorkerManagerOptions {
   /** 测试或受控调用可覆盖当前 worker 的初始累计预算；生产默认使用 workerTimeoutMs。 */
   totalBudgetMs?: number;
   usageLedger?: { agentDir: string; parentSessionId: string };
+  appendParentUsage?: (usage: UsageRecord) => void;
   onParentEvent?: (event: ParentEvent) => void;
   /** 有未消费 parent event 时通知宿主；宿主应在主代理 idle/settled 后 flush。 */
   onParentEventAvailable?: () => void;
@@ -357,7 +360,7 @@ export class WorkerManager {
     this.requestState.cancelWorker(workerId, reason);
     record.controller.abort();
     this.clearRenderTimer(record);
-    void closeSession(record.session);
+    void record.closeCandidate?.();
     this.signal(record, "worker_cancelled", { reason, cancelInitiator: initiator });
     const delivery: ParentEventDelivery = notifyParent ? "follow_up" : "wait_only";
     this.emit({ type: "cancelled", workerId, title: record.title, payload: { reason, state: record.state, cancelInitiator: initiator } }, delivery);
@@ -377,7 +380,7 @@ export class WorkerManager {
     record.controller.abort();
     this.clearRenderTimer(record);
     this.expireQueuedControls(record, "session_shutdown");
-    void closeSession(record.session);
+    void record.closeCandidate?.();
     this.signal(record, "worker_shutdown", { reason: "session_shutdown", cancelInitiator: "system" });
     this.emit({ type: "cancelled", workerId: record.id, title: record.title, payload: { reason: "session_shutdown", state: record.state } });
     this.emitWriteInterrupted(record, "session_shutdown");
@@ -499,7 +502,6 @@ export class WorkerManager {
       if (!record.report) throw new Error("worker 未提交必需的 dteam_report");
       record.state = "completed"; record.result = result; record.endedAt = Date.now();
       this.expireQueuedControls(record, "worker_completed");
-      await this.releaseSession(record);
       this.signal(record, "worker_completed", { result });
       this.emit({ type: "completed", workerId: record.id, title: record.title, payload: { result, report: this.reportWithProvenance(record), tier: record.activeTier, fallbackTrail: record.fallbackTrail, workerBoundary: { writeScope: [...(record.writeScope ?? [])], localOnly: true } } });
     } catch (error) {
@@ -512,7 +514,6 @@ export class WorkerManager {
       record.terminalReason = errorMessage(error).includes("dteam_report") ? "missing_report" : "error";
       record.error = truncate(sanitizeSensitive(errorMessage(error)), DTEAM_CONFIG.dispatch.maxRecoverySummaryChars); record.endedAt = Date.now();
       this.expireQueuedControls(record, "worker_failed");
-      await this.releaseSession(record);
       this.signal(record, "worker_failed", { error: record.error });
       const delivery: ParentEventDelivery = error instanceof WorkerNoOutputError && !record.report && !record.writeScope?.length ? "wait_only" : "follow_up";
       this.emit({ type: "failed", workerId: record.id, title: record.title, payload: { error: record.error, state: record.state, ...(record.noOutputDiagnostics ? { noOutputDiagnostics: record.noOutputDiagnostics } : {}) } }, delivery);
@@ -528,12 +529,6 @@ export class WorkerManager {
     record.lastActivity = "开始执行";
     record.attemptConsumedMs = 0;
     this.signal(record, "attempt_started", { tier: record.activeTier, budgetMs: record.attemptBudgetMs });
-  }
-
-  private async releaseSession(record: WorkerRecord): Promise<void> {
-    const session = record.session;
-    record.session = undefined;
-    await closeSession(session);
   }
 
   private async runTierCandidates(record: WorkerRecord): Promise<string> {
@@ -567,31 +562,44 @@ export class WorkerManager {
         }, attemptBudgetMs, record.controller.signal);
         this.chargeAttemptTime(record, creationStartedAt);
         creationAccounted = true;
-        if (record.attemptConsumedMs >= record.attemptBudgetMs) throw new WorkerTimeoutError(`worker attempt 预算已用尽（${formatDuration(record.attemptBudgetMs)}）`);
         record.session = session;
+        let closePromise: Promise<void> | undefined;
+        const closeCandidate = () => closePromise ??= closeSession(session);
+        record.closeCandidate = closeCandidate;
         record.liveText = undefined;
         record.liveThinking = undefined;
         record.liveTool = undefined;
-        const unsubscribe = this.subscribeSession(record, session, candidateId, modelStr);
+        const usage: UsageRecord[] = [];
+        let unsubscribe: (() => void) | undefined;
+        let output: string;
         try {
+          unsubscribe = this.subscribeSession(record, session, candidateId, modelStr, usage);
           if (record.controller.signal.aborted || isTerminal(record.state)) {
-            await closeSession(session);
             throw new Error("dteam: worker 已取消");
           }
           const remainingAttemptBudget = record.attemptBudgetMs - record.attemptConsumedMs;
           if (remainingAttemptBudget <= 0) throw new WorkerTimeoutError(`worker 累计预算已用尽（${formatDuration(record.totalBudgetMs)}）`);
-          return await this.promptWithTimeout(record, session, remainingAttemptBudget, candidateId, modelStr);
+          output = await this.promptWithTimeout(record, session, remainingAttemptBudget, candidateId, modelStr);
         } finally {
-          unsubscribe();
+          // Pi may deliver the final assistant usage while aborting a live request.
+          await closeCandidate();
+          unsubscribe?.();
+          record.closeCandidate = undefined;
+          this.recordParentUsage(record, candidateId, usage);
         }
+        record.session = undefined;
+        return output;
       } catch (error) {
         this.expireQueuedControls(record, "candidate_failed");
         if (record.activeCandidateId === candidateId) record.activeCandidateId = undefined;
         if (!creationAccounted) this.chargeAttemptTime(record, creationStartedAt);
         lastError = error;
-        if (record.toolLimitReached) throw new WorkerToolLimitError(toolBudgetExhaustedMessage(record));
-        if (record.controller.signal.aborted || error instanceof WorkerTimeoutError) throw error;
-        await this.releaseSession(record);
+        if (record.toolLimitReached || record.controller.signal.aborted) {
+          record.session = undefined;
+          throw record.toolLimitReached ? new WorkerToolLimitError(toolBudgetExhaustedMessage(record)) : error;
+        }
+        if (error instanceof WorkerTimeoutError) throw error; // Recovery still reads the closed session's last output.
+        record.session = undefined;
         // Reports are candidate-attempt scoped; the next same-tier candidate must submit its own.
         record.report = undefined;
         this.requestState.cancelWorker(record.id, "worker_attempt_failed");
@@ -612,7 +620,7 @@ export class WorkerManager {
       timer = setTimeout(() => {
         timedOut = true;
         timeoutError = new WorkerTimeoutError(`worker 执行超时（${formatDuration(timeoutMs)}）`);
-        void closeSession(session).then(() => reject(timeoutError));
+        reject(timeoutError);
       }, timeoutMs);
     });
     const cancelled = new Promise<never>((_, reject) => {
@@ -765,7 +773,7 @@ export class WorkerManager {
     this.expireQueuedControls(record, "tool_budget_exhausted");
     this.requestState.cancelWorker(record.id, reason);
     record.controller.abort();
-    void closeSession(record.session);
+    void record.closeCandidate?.();
     this.signal(record, "worker_tool_budget_exhausted", { reason, toolCallCount: record.toolCallCount, toolCallBudget: record.toolCallBudget });
     this.emit({ type: "failed", workerId: record.id, title: record.title, payload: { error: reason, state: record.state, toolCallCount: record.toolCallCount, toolCallBudget: record.toolCallBudget } });
     this.emitWriteInterrupted(record, reason);
@@ -812,28 +820,47 @@ export class WorkerManager {
     return `${task}${scope}${handoff}${recovery}`;
   }
 
-  private subscribeSession(record: WorkerRecord, session: any, candidateId: string, configuredModel: string): () => void {
+  private recordParentUsage(record: WorkerRecord, candidateId: string, usage: UsageRecord[]): void {
+    if (!usage.length) return;
+    if (this.closed || !this.options.appendParentUsage) {
+      this.signal(record, "parent_usage_skipped", { candidateId, reason: "parent_session_unavailable" });
+      return;
+    }
+    try {
+      for (const entry of usage) this.options.appendParentUsage(entry);
+    } catch {
+      this.signal(record, "parent_usage_failed", { candidateId });
+    }
+  }
+
+  private subscribeSession(record: WorkerRecord, session: any, candidateId: string, configuredModel: string, parentUsage: UsageRecord[]): () => void {
     if (typeof session?.subscribe !== "function") return () => {};
     return session.subscribe((event: any) => {
       if (workerDiagnosticsEnabled() && record.diagnosticLifecycleEvents && typeof event?.type === "string" && record.diagnosticLifecycleEvents.length < 20) {
         record.diagnosticLifecycleEvents.push(event.type);
       }
-      if (event?.type === "message_end" && event.message?.role === "assistant" && event.message.usage && this.options.usageLedger) {
-        const message = event.message;
-        const model = typeof message.provider === "string" && typeof message.model === "string"
-          ? `${message.provider}/${message.model}`
-          : configuredModel;
-        void appendUsageLedger(this.options.usageLedger.agentDir, {
-          timestamp: message.timestamp,
-          parentSessionId: this.options.usageLedger.parentSessionId,
-          project: this.options.cwd,
-          workerId: record.id,
-          requestedTier: record.requestedTier,
-          activeTier: record.activeTier,
-          candidateId,
-          model,
-          usage: message.usage,
-        }).catch((error) => this.signal(record, "usage_ledger_failed", { error: errorMessage(error) }));
+      if (event?.type === "message_end" && event.message?.role === "assistant") {
+        const { provider, model, usage, timestamp } = event.message;
+        const validated = readParentUsage(usage);
+        if (!validated || typeof provider !== "string" || !provider || typeof model !== "string" || !model) {
+          this.signal(record, "parent_usage_skipped", { candidateId, reason: "invalid_model_usage" });
+        } else if (validated.totalTokens > 0 || validated.cost.total > 0) {
+          parentUsage.push({ kind: "subagent", provider, model, usage: validated, note: `dteam ${record.id} ${record.activeTier}` });
+        }
+        const ledger = this.options.usageLedger;
+        if (ledger && usage) {
+          void appendUsageLedger(ledger.agentDir, {
+            timestamp,
+            parentSessionId: ledger.parentSessionId,
+            project: this.options.cwd,
+            workerId: record.id,
+            requestedTier: record.requestedTier,
+            activeTier: record.activeTier,
+            candidateId,
+            model: typeof provider === "string" && typeof model === "string" ? `${provider}/${model}` : configuredModel,
+            usage,
+          }).catch((error) => this.signal(record, "usage_ledger_failed", { error: errorMessage(error) }));
+        }
       }
       if (candidateId !== record.activeCandidateId || isTerminal(record.state)) return;
       if (event?.type === "queue_update") this.updateControlQueue(record, candidateId, event.steering);
@@ -851,7 +878,7 @@ export class WorkerManager {
           if (record.toolCallCount > record.toolCallBudget && !record.toolLimitReached) {
             record.toolLimitReached = true;
             record.rejectToolLimit?.(new WorkerToolLimitError(toolBudgetExhaustedMessage(record)));
-            void abortBounded(session);
+            void record.closeCandidate?.();
           }
         }
         record.liveTool = truncate(sanitizeSensitive(event.toolName), 100);

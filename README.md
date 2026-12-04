@@ -27,6 +27,8 @@ Use dteam to save token / time; use dgoal when you need a frozen acceptance cont
 
 ## Quick start
 
+Parent-session accounting needs `pi.appendUsage()` from Pi 1.8.0 or later (on older Pi it is skipped and dispatch is unaffected); `peerDependencies` is `"*"` as Pi requires. Each worker candidate buffers complete, nonzero usage from its own assistant turns. At the end of the attempt, it appends each turn once to the open parent session for footer cost and `/session` statistics. Failed candidates, retries and cancelled attempts count when they report usage. If the parent closes before the attempt finishes, its pending usage is skipped (`parent_usage_skipped`). Reopening the session does not recover it.
+
 dteam requires a personal config file; it never guesses tiers from a model name and never silently falls back to the current model.
 
 ```bash
@@ -66,7 +68,7 @@ If the config is missing or incomplete, dteam warns at startup and refuses to di
 
 ## Development and tests
 
-Development and verification use Pi SDK 1.6.0.
+Development and verification use Pi SDK 1.8.0.
 
 ```bash
 npm test

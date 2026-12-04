@@ -50,6 +50,7 @@ function managerFor(
     tierModelRoutes: config.routes,
     concurrency: new AdaptiveConcurrency(DEFAULT_CONCURRENCY_CONFIG),
     usageLedger: { agentDir: getAgentDir(), parentSessionId: ctx.sessionManager.getSessionId() },
+    appendParentUsage: pi.appendUsage?.bind(pi),
     onParentEvent: (event) => sendParentEvent(pi, event, ctx.hasUI),
     onParentEventAvailable: scheduleIdleParentFlush,
     onChange: () => {

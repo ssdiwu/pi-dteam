@@ -5,7 +5,15 @@ import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { TIERS, type Tier, type TierModelRoutes } from "../types/dispatch.js";
 import { isModelReference, parseModelCandidate } from "./model-candidate.js";
 
-export const DTEAM_CONFIG_PATH = join(getAgentDir(), "pi-dteam.json");
+/**
+ * pi-dteam.json 的路径。
+ *
+ * pi 在模块全部加载后才应用 `--agent-dir`（写入 `PI_CODING_AGENT_DIR`），
+ * 因此这里每次现算：顶层常量化会让带 `--agent-dir` 的会话读到 `~/.pi/agent` 的旧配置。
+ */
+export function getDteamConfigPath(): string {
+  return join(getAgentDir(), "pi-dteam.json");
+}
 
 export interface DteamConfigFile {
   tiers: Record<Tier, string[]>;
@@ -20,7 +28,7 @@ export interface DteamConfigStatus {
   errors: string[];
 }
 
-export function loadDteamConfig(path = DTEAM_CONFIG_PATH): DteamConfigStatus {
+export function loadDteamConfig(path = getDteamConfigPath()): DteamConfigStatus {
   if (!existsSync(path)) {
     return { path, exists: false, valid: false, routes: {}, missingTiers: [...TIERS], errors: [`未找到配置文件 ${path}`] };
   }
@@ -35,7 +43,7 @@ export function loadDteamConfig(path = DTEAM_CONFIG_PATH): DteamConfigStatus {
 }
 
 /** 校验完整候选链，并以原子 rename 持久化全局路由配置。 */
-export function saveDteamConfig(tiers: DteamConfigFile["tiers"], path = DTEAM_CONFIG_PATH): DteamConfigStatus {
+export function saveDteamConfig(tiers: DteamConfigFile["tiers"], path = getDteamConfigPath()): DteamConfigStatus {
   const raw = { tiers };
   const checked = parseDteamConfig(raw, path, true);
   if (!checked.valid) throw new Error(formatDteamConfigWarning(checked));

@@ -18,6 +18,7 @@ npm test
 | `dynamic-tools.test.ts` | 首次 active set、候选工具、第三方降级 |
 | `worker-manager.dispatch.test.ts` | 请求校验、派发、档位候选、运行期路由更新与已受理 worker 路由快照、共享并发与工具额度 |
 | `worker-manager.recovery.test.ts` | timeout recovery、重试、升级、延长、恢复预算，以及主代理 stop 的守卫同步返回与旧事件清理 |
+| `session-usage.test.ts` | 独立 Bun 子进程使用离线模型和真实 Pi 1.8.0 `SessionManager` 在临时目录写盘。两名工作者各经历一次空输出和一次候选回退。重开父会话后，四笔用量共 20 token，费用为 0.5。 |
 | `worker-manager.lifecycle.test.ts` | 快照投影、事件与脱敏、steer / graceful_stop / 主代理 cancel、shutdown 和创建竞态 |
 | `signal-request.test.ts` | A/B/C signal、progress/finding 降噪、阻塞 request、原 session 恢复和 requestId 作用域 |
 | `worker-manager.protocol.test.ts` | Manager 报告回收、handoff provenance、verification 不进入 handoff、writeScope/write_interrupted、局部范围语义、压缩 resync 与 respond/recover 边界 |
